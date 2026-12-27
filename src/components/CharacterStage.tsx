@@ -14,10 +14,11 @@ import * as THREE from 'three';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   CHARACTER_STATE_META,
-  CHARACTER_URL,
+  MAIN_CHARACTER_URL,
   describeCharacterClips,
   resolveCharacterClip,
   type CharacterModelInfo,
+  type CharacterRigInfo,
   type CharacterState,
 } from '../orionCharacter';
 
@@ -167,6 +168,34 @@ function CameraRig() {
   return null;
 }
 
+function collectRigInfo(scene: THREE.Object3D, clips: THREE.AnimationClip[]): CharacterRigInfo {
+  let hasSkeleton = false;
+  let bones = 0;
+  const morphs = new Set<string>();
+
+  scene.traverse((obj) => {
+    const skinned = obj as THREE.SkinnedMesh;
+    if (skinned.isSkinnedMesh) {
+      hasSkeleton = true;
+      bones = Math.max(bones, skinned.skeleton.bones.length);
+    }
+    const mesh = obj as THREE.Mesh;
+    const attributes = (mesh.geometry as THREE.BufferGeometry | undefined)?.morphAttributes;
+    for (const name of Object.keys(attributes ?? {})) morphs.add(name);
+  });
+
+  const morphTargets = [...morphs];
+  return {
+    hasSkeleton,
+    bones,
+    morphTargets,
+    blinkCapable: morphTargets.some((name) => /blink/i.test(name)),
+    clipsAnimateMorphs: clips.some((clip) =>
+      clip.tracks.some((track) => /morphTarget/i.test(track.name)),
+    ),
+  };
+}
+
 type CharacterSceneProps = {
   state: CharacterState;
   animating: boolean;
@@ -174,7 +203,7 @@ type CharacterSceneProps = {
 };
 
 function CharacterScene({ state, animating, onModelInfo }: CharacterSceneProps) {
-  const gltf = useLoader(GLTFLoader, CHARACTER_URL) as GLTF;
+  const gltf = useLoader(GLTFLoader, MAIN_CHARACTER_URL) as GLTF;
   const invalidate = useThree((s) => s.invalidate);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
@@ -253,7 +282,10 @@ function CharacterScene({ state, animating, onModelInfo }: CharacterSceneProps) 
     mixerRef.current?.update(Math.min(delta, MAX_FRAME_DELTA));
   });
 
-  const modelInfo = useMemo(() => describeCharacterClips(clips), [clips]);
+  const modelInfo = useMemo(
+    () => describeCharacterClips(clips, collectRigInfo(scene, clips)),
+    [scene, clips],
+  );
 
   useEffect(() => {
     onModelInfo?.(modelInfo);
@@ -371,7 +403,7 @@ export function CharacterStage({ state, isGamingMode, onUseOrb, onModelInfo }: C
 
   const handleRetry = () => {
     // Clear the cached rejected request so the GLB is fetched again.
-    useLoader.clear(GLTFLoader, CHARACTER_URL);
+    useLoader.clear(GLTFLoader, MAIN_CHARACTER_URL);
     setLoaded(false);
     setLoadError(null);
     setRetryKey((key) => key + 1);
