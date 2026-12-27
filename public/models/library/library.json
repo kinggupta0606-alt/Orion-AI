@@ -1,0 +1,25 @@
+{
+  "assets": [
+    {
+      "id": "orion-alt-outfit",
+      "name": "ORION · Alt Outfit",
+      "file": "ORION_Alt_Outfit.glb",
+      "format": "glb",
+      "description": "Alternate outfit and beard skin on the same 69-bone ORION rig. Clips: Idle, Run."
+    },
+    {
+      "id": "orion-casual",
+      "name": "ORION · Casual",
+      "file": "ORION_Casual.glb",
+      "format": "glb",
+      "description": "Casual jeans and oversized tee skin on the same 69-bone ORION rig. Clips: Idle, Run."
+    },
+    {
+      "id": "athletic-man",
+      "name": "Athletic Man (FBX)",
+      "file": "Athletic_Man.fbx",
+      "format": "fbx",
+      "description": "User-provided FBX character from Downloads."
+    }
+  ]
+}
