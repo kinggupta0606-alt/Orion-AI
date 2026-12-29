@@ -296,7 +296,7 @@ function App() {
             <button
               key={label}
               className={`nav-item ${activePage === label ? 'nav-item-active' : ''}`}
-              onClick={() => handleNavClick(label)}
+              onClick={() => navigateTo(label)}
             >
               <Icon size={18} strokeWidth={activePage === label ? 2.4 : 1.8} />
               <span>{label}</span>
@@ -368,7 +368,7 @@ function App() {
             handleKeyDown={handleKeyDown}
             appearance={appearance}
             characterState={characterState}
-            onOpenAppearance={() => handleNavClick('Appearance Settings')}
+            onOpenAppearance={() => navigateTo('Appearance Settings')}
             onUseOrb={() => changeAppearance('orb')}
             onModelInfo={handleModelInfo}
             onStopResponse={stopResponse}
