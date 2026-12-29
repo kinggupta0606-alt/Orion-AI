@@ -44,6 +44,7 @@ export type CharacterModelInfo = {
 /** Asset id used for the ORION orb. Character assets use their own string ids. */
 export const ORB_SELECTION = 'orb';
 export type AppearanceSelection = typeof ORB_SELECTION | string;
+export type OrionAppearance = AppearanceSelection;
 
 export const MAIN_CHARACTER_ID = 'orion-character';
 
@@ -67,8 +68,36 @@ export const MAIN_CHARACTER: CharacterSource = {
   url: MAIN_CHARACTER_URL,
   kind: 'builtin',
   format: 'glb',
-  description: 'Main ORION humanoid. Rigged skeleton, textures, Idle / Walk / Run clips and 20 facial blendshapes.',
+  description: 'Main ORION humanoid with a rigged skeleton, textures and Idle / Walk / Run clips.',
 };
+
+export const CHARACTER_SOURCES: CharacterSource[] = [
+  MAIN_CHARACTER,
+  {
+    id: 'orion-alt-outfit',
+    name: 'ORION · Alt Outfit',
+    url: `${LIBRARY_BASE_URL}ORION_Alt_Outfit.glb`,
+    kind: 'library',
+    format: 'glb',
+    description: 'Alternate outfit and beard skin on the same ORION rig.',
+  },
+  {
+    id: 'orion-casual',
+    name: 'ORION · Casual',
+    url: `${LIBRARY_BASE_URL}ORION_Casual.glb`,
+    kind: 'library',
+    format: 'glb',
+    description: 'Casual jeans and oversized tee on the same ORION rig.',
+  },
+  {
+    id: 'athletic-man',
+    name: 'Athletic Man',
+    url: `${LIBRARY_BASE_URL}Athletic_Man.fbx`,
+    kind: 'library',
+    format: 'fbx',
+    description: 'Athletic character from the supplied 3D library.',
+  },
+];
 
 /**
  * Clip names to look for per interface state, in priority order.
@@ -125,7 +154,7 @@ export function describeCharacterClips(
 /*  Persisted appearance selection                                             */
 /* -------------------------------------------------------------------------- */
 
-const APPEARANCE_STORAGE_KEY = 'orion.appearance.v2';
+const APPEARANCE_STORAGE_KEY = 'orion.appearance.v3';
 const LEGACY_APPEARANCE_KEY = 'orion.appearance.v1';
 
 export function readStoredAppearance(): AppearanceSelection {

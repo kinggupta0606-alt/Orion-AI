@@ -11,14 +11,16 @@ import {
 } from 'react';
 import { Canvas, useFrame, useLoader, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { FBXLoader } from 'three/examples/jsm/loaders/FBXLoader.js';
 import { GLTFLoader, type GLTF } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import {
   CHARACTER_STATE_META,
-  MAIN_CHARACTER_URL,
+  MAIN_CHARACTER,
   describeCharacterClips,
   resolveCharacterClip,
   type CharacterModelInfo,
   type CharacterRigInfo,
+  type CharacterSource,
   type CharacterState,
 } from '../orionCharacter';
 
@@ -197,22 +199,19 @@ function collectRigInfo(scene: THREE.Object3D, clips: THREE.AnimationClip[]): Ch
 }
 
 type CharacterSceneProps = {
+  scene: THREE.Object3D;
+  clips: THREE.AnimationClip[];
   state: CharacterState;
   animating: boolean;
   onModelInfo?: (info: CharacterModelInfo) => void;
 };
 
-function CharacterScene({ state, animating, onModelInfo }: CharacterSceneProps) {
-  const gltf = useLoader(GLTFLoader, MAIN_CHARACTER_URL) as GLTF;
+function CharacterScene({ scene, clips, state, animating, onModelInfo }: CharacterSceneProps) {
   const invalidate = useThree((s) => s.invalidate);
   const mixerRef = useRef<THREE.AnimationMixer | null>(null);
   const actionsRef = useRef<Map<string, THREE.AnimationAction>>(new Map());
   const currentActionRef = useRef<THREE.AnimationAction | null>(null);
 
-  const scene = gltf.scene;
-  const clips = gltf.animations;
-
-  // Build one mixer for the loaded skeleton and start on the real Idle clip.
   useEffect(() => {
     const mixer = new THREE.AnimationMixer(scene);
     mixerRef.current = mixer;
@@ -233,7 +232,6 @@ function CharacterScene({ state, animating, onModelInfo }: CharacterSceneProps) 
       idleAction.reset().setEffectiveWeight(1).play();
       currentActionRef.current = idleAction;
     }
-    // Apply the pose immediately so a paused stage (Lightweight Mode) still shows Idle.
     mixer.update(0);
     invalidate();
 
@@ -246,7 +244,6 @@ function CharacterScene({ state, animating, onModelInfo }: CharacterSceneProps) 
     };
   }, [scene, clips, invalidate]);
 
-  // Switch clips when the interface state changes.
   useEffect(() => {
     const mixer = mixerRef.current;
     const actions = actionsRef.current;
@@ -260,17 +257,9 @@ function CharacterScene({ state, animating, onModelInfo }: CharacterSceneProps) 
     const previous = currentActionRef.current;
     if (previous === next) return;
 
-    next.reset();
-    next.enabled = true;
-    next.setEffectiveTimeScale(1);
-    next.setEffectiveWeight(1);
-    next.play();
-
-    if (previous && previous.isRunning()) {
-      previous.crossFadeTo(next, CROSSFADE_SECONDS, false);
-    } else {
-      next.fadeIn(CROSSFADE_SECONDS);
-    }
+    next.reset().setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+    if (previous && previous.isRunning()) previous.crossFadeTo(next, CROSSFADE_SECONDS, false);
+    else next.fadeIn(CROSSFADE_SECONDS);
 
     currentActionRef.current = next;
     mixer.update(0);
@@ -278,8 +267,7 @@ function CharacterScene({ state, animating, onModelInfo }: CharacterSceneProps) 
   }, [state, clips, invalidate]);
 
   useFrame((_, delta) => {
-    if (!animating) return;
-    mixerRef.current?.update(Math.min(delta, MAX_FRAME_DELTA));
+    if (animating) mixerRef.current?.update(Math.min(delta, MAX_FRAME_DELTA));
   });
 
   const modelInfo = useMemo(
@@ -295,16 +283,27 @@ function CharacterScene({ state, animating, onModelInfo }: CharacterSceneProps) 
     <>
       <CameraRig />
       <FramePump active={animating} fps={MAX_ANIMATION_FPS} />
-
-      {/* Lightweight three-point setup: soft sky fill, warm key, cyan ORION rim. No shadows. */}
       <hemisphereLight args={['#dff4ff', '#071a2e', 1.25]} />
       <directionalLight position={[2.4, 3.2, 3.8]} intensity={2.3} color="#fff4e6" />
       <directionalLight position={[-2.8, 2.6, -1.6]} intensity={2.6} color="#22c7ff" />
       <directionalLight position={[1.8, 0.9, -2.4]} intensity={0.9} color="#3f7dff" />
-
       <primitive object={scene} />
     </>
   );
+}
+
+function GLTFCharacterScene(props: Omit<CharacterSceneProps, 'scene' | 'clips'> & { source: CharacterSource }) {
+  const gltf = useLoader(GLTFLoader, props.source.url) as GLTF;
+  return <CharacterScene {...props} scene={gltf.scene} clips={gltf.animations} />;
+}
+
+function FBXCharacterScene(props: Omit<CharacterSceneProps, 'scene' | 'clips'> & { source: CharacterSource }) {
+  const model = useLoader(FBXLoader, props.source.url) as THREE.Group;
+  return <CharacterScene {...props} scene={model} clips={model.animations} />;
+}
+
+function LoadedCharacterScene(props: Omit<CharacterSceneProps, 'scene' | 'clips'> & { source: CharacterSource }) {
+  return props.source.format === 'fbx' ? <FBXCharacterScene {...props} /> : <GLTFCharacterScene {...props} />;
 }
 
 /* -------------------------------------------------------------------------- */
@@ -359,11 +358,12 @@ export type CharacterStageProps = {
   state: CharacterState;
   /** Lightweight / Gaming Mode pauses the 3D render loop entirely. */
   isGamingMode: boolean;
+  source?: CharacterSource;
   onUseOrb?: () => void;
   onModelInfo?: (info: CharacterModelInfo) => void;
 };
 
-export function CharacterStage({ state, isGamingMode, onUseOrb, onModelInfo }: CharacterStageProps) {
+export function CharacterStage({ state, isGamingMode, source = MAIN_CHARACTER, onUseOrb, onModelInfo }: CharacterStageProps) {
   const stageRef = useRef<HTMLDivElement>(null);
   const inView = useElementInView(stageRef);
   const pageVisible = useDocumentVisible();
@@ -403,7 +403,8 @@ export function CharacterStage({ state, isGamingMode, onUseOrb, onModelInfo }: C
 
   const handleRetry = () => {
     // Clear the cached rejected request so the GLB is fetched again.
-    useLoader.clear(GLTFLoader, MAIN_CHARACTER_URL);
+    if (source.format === 'fbx') useLoader.clear(FBXLoader, source.url);
+    else useLoader.clear(GLTFLoader, source.url);
     setLoaded(false);
     setLoadError(null);
     setRetryKey((key) => key + 1);
@@ -452,7 +453,7 @@ export function CharacterStage({ state, isGamingMode, onUseOrb, onModelInfo }: C
               }}
             >
               <Suspense fallback={null}>
-                <CharacterScene state={state} animating={animating} onModelInfo={handleModelInfo} />
+                <LoadedCharacterScene source={source} state={state} animating={animating} onModelInfo={handleModelInfo} />
               </Suspense>
             </Canvas>
           </CharacterErrorBoundary>
@@ -480,7 +481,7 @@ export function CharacterStage({ state, isGamingMode, onUseOrb, onModelInfo }: C
       {webglAvailable === false ? (
         <CharacterErrorOverlay
           title="3D viewer unavailable"
-          message="WebGL is disabled in this browser, so ORION_Character.glb cannot be displayed."
+          message={`WebGL is disabled in this browser, so ${source.name} cannot be displayed.`}
           hint="Enable hardware acceleration (browser settings → System) and reload, or keep using the ORION Orb."
           actions={
             <>
@@ -501,7 +502,7 @@ export function CharacterStage({ state, isGamingMode, onUseOrb, onModelInfo }: C
         <CharacterErrorOverlay
           title="3D character failed to load"
           message={loadError}
-          hint="Make sure public/models/ORION_Character.glb exists and is a valid GLB, then retry — or switch to the ORION Orb."
+          hint={`Make sure ${source.name} is present in the character library and valid, then retry — or switch to the ORION Orb.`}
           actions={
             <>
               <button type="button" className="character-overlay-button" onClick={handleRetry}>

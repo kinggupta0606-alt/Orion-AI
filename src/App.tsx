@@ -46,8 +46,11 @@ import {
 } from 'lucide-react';
 import { CharacterStage } from './components/CharacterStage';
 import {
+  CHARACTER_SOURCES,
   CHARACTER_STATE_META,
   CHARACTER_STATE_ORDER,
+  MAIN_CHARACTER_ID,
+  ORB_SELECTION,
   readStoredAppearance,
   storeAppearance,
   type CharacterModelInfo,
@@ -133,6 +136,10 @@ function App() {
   const [isShutdown, setIsShutdown] = useState<boolean>(false);
   const [isMuted, setIsMuted] = useState<boolean>(false);
   const [message, setMessage] = useState<string>('');
+  const selectedCharacter = useMemo(
+    () => CHARACTER_SOURCES.find((source) => source.id === appearance) ?? CHARACTER_SOURCES[0],
+    [appearance],
+  );
   const [messages, setMessages] = useState<Message[]>([
     { from: 'user', text: 'Play Valorant', time: '08:45 PM' },
     {
@@ -367,6 +374,7 @@ function App() {
             sendMessage={sendMessage}
             handleKeyDown={handleKeyDown}
             appearance={appearance}
+            characterSource={selectedCharacter}
             characterState={characterState}
             onOpenAppearance={() => navigateTo('Appearance Settings')}
             onUseOrb={() => changeAppearance('orb')}
@@ -380,6 +388,7 @@ function App() {
         ) : activePage === 'Appearance Settings' ? (
           <AppearanceSettings
             appearance={appearance}
+            characterSource={selectedCharacter}
             onChangeAppearance={changeAppearance}
             isGamingMode={isGamingMode}
             characterState={characterState}
@@ -462,6 +471,7 @@ type DashboardContentProps = {
   sendMessage: () => void;
   handleKeyDown: (event: KeyboardEvent<HTMLInputElement>) => void;
   appearance: OrionAppearance;
+  characterSource: (typeof CHARACTER_SOURCES)[number];
   characterState: CharacterState;
   onOpenAppearance: () => void;
   onUseOrb: () => void;
@@ -484,6 +494,7 @@ function DashboardContent({
   sendMessage,
   handleKeyDown,
   appearance,
+  characterSource,
   characterState,
   onOpenAppearance,
   onUseOrb,
@@ -507,15 +518,15 @@ function DashboardContent({
   return (
     <div className="dashboard-grid">
       <section className="dashboard-primary">
-        <div className={`hero-panel ${appearance === 'character' ? 'hero-panel-character' : ''}`}>
+        <div className={`hero-panel ${appearance !== ORB_SELECTION ? 'hero-panel-character' : ''}`}>
           <div className="hero-copy">
             <div className={`status-card status-card-${characterState}`}>
               <span className="status-light" />
               <div><strong>{statusTitle}</strong><small>{statusCaption}</small></div>
             </div>
           </div>
-          {appearance === 'character' ? (
-            <CharacterStage state={characterState} isGamingMode={isGamingMode} onUseOrb={onUseOrb} onModelInfo={onModelInfo} />
+          {appearance !== ORB_SELECTION ? (
+            <CharacterStage source={characterSource} state={characterState} isGamingMode={isGamingMode} onUseOrb={onUseOrb} onModelInfo={onModelInfo} />
           ) : (
             <OrbStage />
           )}
@@ -585,6 +596,7 @@ function OrbStage({ className = '' }: { className?: string }) {
 
 function AppearanceSettings({
   appearance,
+  characterSource,
   onChangeAppearance,
   isGamingMode,
   characterState,
@@ -592,6 +604,7 @@ function AppearanceSettings({
   onModelInfo,
 }: {
   appearance: OrionAppearance;
+  characterSource: (typeof CHARACTER_SOURCES)[number];
   onChangeAppearance: (next: OrionAppearance) => void;
   isGamingMode: boolean;
   characterState: CharacterState;
@@ -604,13 +617,14 @@ function AppearanceSettings({
         <div className="appearance-preview-header">
           <div>
             <span className="eyebrow">LIVE PREVIEW</span>
-            <h3>{appearance === 'character' ? 'ORION Character' : 'ORION Orb'}</h3>
+            <h3>{appearance !== ORB_SELECTION ? characterSource.name : 'ORION Orb'}</h3>
           </div>
-          <span className="module-status"><i /> {appearance === 'character' ? 'ORION_Character.glb' : 'Original core'}</span>
+          <span className="module-status"><i /> {appearance !== ORB_SELECTION ? characterSource.format.toUpperCase() : 'Original core'}</span>
         </div>
-        <div className={`appearance-stage ${appearance === 'character' ? 'appearance-stage-character' : 'appearance-stage-orb'}`}>
-          {appearance === 'character' ? (
+        <div className={`appearance-stage ${appearance !== ORB_SELECTION ? 'appearance-stage-character' : 'appearance-stage-orb'}`}>
+          {appearance !== ORB_SELECTION ? (
             <CharacterStage
+              source={characterSource}
               state={characterState}
               isGamingMode={isGamingMode}
               onUseOrb={() => onChangeAppearance('orb')}
@@ -621,8 +635,8 @@ function AppearanceSettings({
           )}
         </div>
         <p className="appearance-preview-caption">
-          {appearance === 'character'
-            ? 'Full-body humanoid rendered locally with Three.js using the real ORION_Character.glb model, skeleton, materials and clips.'
+          {appearance !== ORB_SELECTION
+            ? `${characterSource.name} rendered locally with the supplied 3D model, skeleton, materials and clips.`
             : 'The original glowing ORION core with orbiting rings, kept as the lightweight alternative.'}
         </p>
       </section>
@@ -638,29 +652,29 @@ function AppearanceSettings({
           <div className="appearance-grid">
             <button
               type="button"
-              className={`appearance-card ${appearance === 'character' ? 'appearance-card-active' : ''}`}
-              onClick={() => onChangeAppearance('character')}
-              aria-pressed={appearance === 'character'}
+              className={`appearance-card ${appearance === MAIN_CHARACTER_ID ? 'appearance-card-active' : ''}`}
+              onClick={() => onChangeAppearance(MAIN_CHARACTER_ID)}
+              aria-pressed={appearance === MAIN_CHARACTER_ID}
             >
               <span className="appearance-art appearance-art-character"><PersonStanding size={30} /></span>
               <span className="appearance-card-copy">
                 <strong>3D Character</strong>
                 <small>Full-body ORION humanoid loaded from ORION_Character.glb.</small>
               </span>
-              <span className="appearance-badge">{appearance === 'character' ? 'Active' : 'Select'}</span>
+              <span className="appearance-badge">{appearance === MAIN_CHARACTER_ID ? 'Active' : 'Select'}</span>
             </button>
             <button
               type="button"
-              className={`appearance-card ${appearance === 'orb' ? 'appearance-card-active' : ''}`}
-              onClick={() => onChangeAppearance('orb')}
-              aria-pressed={appearance === 'orb'}
+              className={`appearance-card ${appearance === ORB_SELECTION ? 'appearance-card-active' : ''}`}
+              onClick={() => onChangeAppearance(ORB_SELECTION)}
+              aria-pressed={appearance === ORB_SELECTION}
             >
               <span className="appearance-art appearance-art-orb"><span className="orb-core orb-core-mini"><OrbitLogo /></span></span>
               <span className="appearance-card-copy">
                 <strong>ORION Orb</strong>
                 <small>The original glowing ORION core with orbital rings.</small>
               </span>
-              <span className="appearance-badge">{appearance === 'orb' ? 'Active' : 'Select'}</span>
+              <span className="appearance-badge">{appearance === ORB_SELECTION ? 'Active' : 'Select'}</span>
             </button>
           </div>
         </section>
@@ -671,8 +685,8 @@ function AppearanceSettings({
               <div className="title-icon blue"><Sparkles size={18} /></div>
               <div><h2>Character animation</h2><span>Only clips present in the GLB are played</span></div>
             </div>
-            <span className={`appearance-playback ${appearance === 'orb' || !isGamingMode ? 'is-live' : ''}`}>
-              <span /> {appearance === 'orb' ? 'Orb active' : isGamingMode ? 'Paused in Lightweight Mode' : 'Live'}
+            <span className={`appearance-playback ${appearance === ORB_SELECTION || !isGamingMode ? 'is-live' : ''}`}>
+              <span /> {appearance === ORB_SELECTION ? 'Orb active' : isGamingMode ? 'Paused in Lightweight Mode' : 'Live'}
             </span>
           </div>
           <div className="clip-map">
