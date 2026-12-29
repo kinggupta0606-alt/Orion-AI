@@ -28,6 +28,7 @@ import {
   PersonStanding,
   Power,
   Radio,
+  RotateCcw,
   Send,
   Settings,
   ShieldCheck,
@@ -36,6 +37,7 @@ import {
   Square,
   SunMedium,
   Volume2,
+  VolumeX,
   WandSparkles,
   Wifi,
   X,
@@ -75,6 +77,10 @@ type Message = {
   text: string;
   time: string;
 };
+
+type ToastState = { id: number; title: string; message: string };
+type ModalKind = 'help' | 'profile' | 'exit' | null;
+type ActionNote = { title: string; message: string };
 
 type AssistantPhase = 'idle' | 'thinking' | 'speaking';
 
@@ -121,6 +127,11 @@ function App() {
   const [isGamingMode, setIsGamingMode] = useState<boolean>(true);
   const [isListening, setIsListening] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
+  const [toast, setToast] = useState<ToastState | null>(null);
+  const [modal, setModal] = useState<ModalKind>(null);
+  const [isMinimized, setIsMinimized] = useState<boolean>(false);
+  const [isShutdown, setIsShutdown] = useState<boolean>(false);
+  const [isMuted, setIsMuted] = useState<boolean>(false);
   const [message, setMessage] = useState<string>('');
   const [messages, setMessages] = useState<Message[]>([
     { from: 'user', text: 'Play Valorant', time: '08:45 PM' },
@@ -134,6 +145,7 @@ function App() {
     thinking: null,
     speaking: null,
   });
+  const toastTimer = useRef<number | null>(null);
 
   const activeLabel = useMemo(() => {
     if (activePage === 'Dashboard') return 'Mission control';
@@ -160,6 +172,36 @@ function App() {
     setAppearance(next);
     storeAppearance(next);
   }, []);
+
+  const showToast = useCallback((title: string, message: string): void => {
+    if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    setToast({ id: Date.now(), title, message });
+    toastTimer.current = window.setTimeout(() => setToast(null), 3200);
+  }, []);
+
+  useEffect(
+    () => () => {
+      if (toastTimer.current !== null) window.clearTimeout(toastTimer.current);
+    },
+    [],
+  );
+
+  const navigateTo = useCallback(
+    (page: PageKey, note?: ActionNote): void => {
+      setActivePage(page);
+      setIsSidebarOpen(false);
+      if (note) showToast(note.title, note.message);
+    },
+    [showToast],
+  );
+
+  const handleExit = (): void => {
+    clearPhaseTimers();
+    setAssistantPhase('idle');
+    setIsListening(false);
+    setModal(null);
+    setIsShutdown(true);
+  };
 
   const stopResponse = useCallback((): void => {
     clearPhaseTimers();
@@ -196,15 +238,50 @@ function App() {
     if (event.key === 'Enter') sendMessage();
   };
 
-  const handleNavClick = (label: PageKey): void => {
-    setActivePage(label);
-    setIsSidebarOpen(false);
-  };
+  if (isShutdown) {
+    return (
+      <div className="shutdown-screen">
+        <div className="shutdown-orb"><OrbitLogo /></div>
+        <h2>ORION has exited</h2>
+        <p>All background processes stopped. Nothing is listening.</p>
+        <button
+          className="primary-button"
+          onClick={() => {
+            setIsShutdown(false);
+            showToast('Welcome back', 'ORION is running locally again.');
+          }}
+        ><RotateCcw size={15} /> Restart ORION</button>
+      </div>
+    );
+  }
+
+  if (isMinimized) {
+    return (
+      <div className="minimized-screen">
+        <div className="minimized-pill">
+          <div className="mini-orion"><OrbitLogo /></div>
+          <div className="minimized-copy">
+            <strong>ORION minimized</strong>
+            <span>Running quietly in the background</span>
+          </div>
+          <button
+            className="primary-button"
+            onClick={() => {
+              setIsMinimized(false);
+              showToast('Welcome back', 'ORION is back on screen.');
+            }}
+          ><ArrowUpRight size={15} /> Restore ORION</button>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="app-shell">
       <div className="ambient ambient-one" />
       <div className="ambient ambient-two" />
+      <div className="ambient ambient-three" />
+      <div className="ambient ambient-four" />
       <aside className={`sidebar ${isSidebarOpen ? 'sidebar-open' : ''}`}>
         <div className="brand-lockup">
           <div className="brand-symbol"><OrbitLogo /></div>
@@ -259,9 +336,9 @@ function App() {
               <span><strong>{isGamingMode ? 'Lightweight Mode' : 'Full Assistant Mode'}</strong><small>{isGamingMode ? 'Optimized for Gaming' : 'Ready for action'}</small></span>
             </button>
             <div className="window-actions">
-              <button aria-label="Minimize"><span className="minimize-icon" /></button>
-              <button aria-label="Maximize"><span className="maximize-icon" /></button>
-              <button aria-label="Close"><X size={19} /></button>
+              <button aria-label="Minimize" onClick={() => { setIsMinimized(true); showToast('ORION minimized', 'Still running in the background.'); }}><span className="minimize-icon" /></button>
+              <button aria-label="Maximize" onClick={() => { setIsSidebarOpen((open) => !open); showToast('Window menu', 'Use the menu button to browse modules.'); }}><span className="maximize-icon" /></button>
+              <button aria-label="Close" onClick={() => setModal('exit')}><X size={19} /></button>
             </div>
           </div>
         </header>
@@ -273,8 +350,8 @@ function App() {
             <p>{activePage === 'Dashboard' ? <>I am <strong>ORION</strong>.<br />How can I help you today?</> : 'Your local-first command center is ready.'}</p>
           </div>
           <div className="heading-actions">
-            <button className="icon-button" aria-label="Help"><CircleHelp size={18} /></button>
-            <button className="avatar-button" aria-label="Profile">P</button>
+            <button className="icon-button" aria-label="Help" onClick={() => setModal('help')}><CircleHelp size={18} /></button>
+            <button className="avatar-button" aria-label="Profile" onClick={() => setModal('profile')}>P</button>
           </div>
         </div>
 
@@ -295,6 +372,9 @@ function App() {
             onUseOrb={() => changeAppearance('orb')}
             onModelInfo={handleModelInfo}
             onStopResponse={stopResponse}
+            navigateTo={navigateTo}
+            isMuted={isMuted}
+            setIsMuted={setIsMuted}
           />
         ) : activePage === 'Appearance Settings' ? (
           <AppearanceSettings
@@ -306,9 +386,66 @@ function App() {
             onModelInfo={handleModelInfo}
           />
         ) : (
-          <SubPage page={activePage} isGamingMode={isGamingMode} setIsGamingMode={setIsGamingMode} />
+          <SubPage
+            page={activePage}
+            isGamingMode={isGamingMode}
+            setIsGamingMode={setIsGamingMode}
+            showToast={showToast}
+          />
         )}
       </main>
+
+      {toast ? <Toast toast={toast} onClose={() => setToast(null)} /> : null}
+
+      {modal === 'help' ? (
+        <ModalShell
+          title="Quick help"
+          subtitle="How to drive ORION"
+          onClose={() => setModal(null)}
+        >
+          <ul className="help-list">
+            <li>Type a command in the command interface and press <strong>Send</strong>.</li>
+            <li>Use the mic button to put ORION into <strong>Listening</strong> state.</li>
+            <li><strong>Lightweight Mode</strong> pauses rendering while you play.</li>
+            <li>Pick the 3D character or the orb in <strong>Appearance Settings</strong>.</li>
+            <li>Every quick action jumps straight to its module.</li>
+          </ul>
+        </ModalShell>
+      ) : null}
+
+      {modal === 'profile' ? (
+        <ModalShell
+          title="Pranav"
+          subtitle="Local account · Administrator"
+          onClose={() => setModal(null)}
+        >
+          <div className="profile-row">
+            <div className="avatar-button avatar-button-lg">P</div>
+            <div className="profile-copy">
+              <strong>Signed in locally</strong>
+              <span>No cloud account · No telemetry · 100% private</span>
+            </div>
+          </div>
+        </ModalShell>
+      ) : null}
+
+      {modal === 'exit' ? (
+        <ModalShell
+          title="Exit ORION?"
+          subtitle="This stops the assistant in the background."
+          onClose={() => setModal(null)}
+          footer={
+            <>
+              <button className="secondary-button" onClick={() => setModal(null)}>Stay</button>
+              <button className="primary-button danger" onClick={handleExit}>Exit ORION</button>
+            </>
+          }
+        >
+          <p className="modal-text">
+            Voice capture, command processing and monitoring will stop until you restart ORION.
+          </p>
+        </ModalShell>
+      ) : null}
     </div>
   );
 }
@@ -329,6 +466,9 @@ type DashboardContentProps = {
   onUseOrb: () => void;
   onModelInfo: (info: CharacterModelInfo) => void;
   onStopResponse: () => void;
+  navigateTo: (page: PageKey, note?: ActionNote) => void;
+  isMuted: boolean;
+  setIsMuted: (value: boolean) => void;
 };
 
 function DashboardContent({
@@ -347,6 +487,9 @@ function DashboardContent({
   onUseOrb,
   onModelInfo,
   onStopResponse,
+  navigateTo,
+  isMuted,
+  setIsMuted,
 }: DashboardContentProps) {
   const stateMeta = CHARACTER_STATE_META[characterState];
   const statusTitle =
@@ -398,7 +541,9 @@ function DashboardContent({
           </div>
           <div className="voice-controls">
             <button className={`voice-button ${isListening ? 'voice-button-active' : ''}`} onClick={() => setIsListening(!isListening)} aria-label={isListening ? 'Stop listening' : 'Start listening'}>{isListening ? <Square size={17} fill="currentColor" /> : <Mic size={20} />}</button>
-            <button className="round-control" aria-label="Toggle speech"><Volume2 size={18} /></button>
+            <button className={`round-control ${isMuted ? 'round-control-muted' : ''}`} aria-label={isMuted ? 'Unmute voice replies' : 'Mute voice replies'} onClick={() => { setIsMuted(!isMuted); showToast(isMuted ? 'Voice replies on' : 'Voice replies muted', isMuted ? 'ORION will speak responses again.' : 'ORION will stay silent but keep working.'); }}>
+              {isMuted ? <VolumeX size={18} /> : <Volume2 size={18} />}
+            </button>
             <button className="round-control" aria-label="Stop response" onClick={onStopResponse}><Square size={15} fill="currentColor" /></button>
             <div className={`waveform ${isListening ? 'waveform-active' : ''}`}><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /><span /></div>
             <span className="voice-caption">{isListening ? 'Listening for your command' : 'Voice ready'}</span>
@@ -416,8 +561,8 @@ function DashboardContent({
 
       <aside className="dashboard-side">
         <SystemStatus />
-        <QuickActions />
-        <ActivityCard />
+        <QuickActions navigateTo={navigateTo} />
+        <ActivityCard navigateTo={navigateTo} onExit={() => setModal('exit')} onToast={showToast} />
       </aside>
     </div>
   );
@@ -562,17 +707,53 @@ function StatusLine({ icon: Icon, label, value }: { icon: LucideIcon | (() => JS
   return <div className="status-line"><Icon size={17} /><span>{label}</span><strong>{value}</strong><i /></div>;
 }
 
-function QuickActions() {
-  return <section className="quick-panel panel-glow"><div className="panel-header"><div className="panel-title"><div className="title-icon amber"><Zap size={18} /></div><h2>Quick Actions</h2></div><button className="see-all">See All <ArrowUpRight size={14} /></button></div><div className="quick-grid">{quickActions.map(({ label, icon: Icon, tone }) => <button className="quick-action" key={label}><span className={`quick-icon ${tone}`}><Icon size={21} /></span><span>{label}</span></button>)}</div></section>;
+const QUICK_ACTION_TARGET: Record<string, { page: PageKey; note: ActionNote }> = {
+  'Open App': { page: 'Computer Control', note: { title: 'Open App', message: 'Opening the approved apps module.' } },
+  'Manage Files': { page: 'File Manager', note: { title: 'Manage Files', message: 'Jumping to your indexed folders.' } },
+  'Connect Bluetooth': { page: 'Bluetooth Devices', note: { title: 'Connect Bluetooth', message: 'Pairing panel is ready.' } },
+  'Play Music': { page: 'Music Control', note: { title: 'Play Music', message: 'Playback controls are ready.' } },
+  'Extract ZIP': { page: 'File Manager', note: { title: 'Extract ZIP', message: 'Pick an archive inside your approved folders.' } },
+  'Find a File': { page: 'File Manager', note: { title: 'Find a File', message: 'Search inside your indexed folders.' } },
+};
+
+function QuickActions({ navigateTo }: { navigateTo: (page: PageKey, note?: ActionNote) => void }) {
+  return <section className="quick-panel panel-glow"><div className="panel-header"><div className="panel-title"><div className="title-icon amber"><Zap size={18} /></div><h2>Quick Actions</h2></div><button className="see-all" onClick={() => navigateTo('Activity History', { title: 'Activity History', message: 'Every quick action is logged here.' })}>See All <ArrowUpRight size={14} /></button></div><div className="quick-grid">{quickActions.map(({ label, icon: Icon, tone }) => <button className="quick-action" key={label} onClick={() => { const target = QUICK_ACTION_TARGET[label]; if (target) navigateTo(target.page, target.note); }}><span className={`quick-icon ${tone}`}><Icon size={21} /></span><span>{label}</span></button>)}</div></section>;
 }
 
-function ActivityCard() {
-  return <section className="activity-card panel-glow"><div className="activity-top"><div className="mini-orion"><OrbitLogo /></div><div><strong>ORION</strong><span><i /> Running in Background</span></div><button aria-label="More options"><ChevronRight size={17} /></button></div><div className="activity-actions"><button><Home size={14} /> Open Dashboard</button><button><Gamepad2 size={14} /> Gaming Mode <span className="active-dot" /></button><button><Power size={14} /> Exit ORION</button></div></section>;
+function ActivityCard({ navigateTo, onExit, onToast }: { navigateTo: (page: PageKey, note?: ActionNote) => void; onExit: () => void; onToast: (title: string, message: string) => void }) {
+  return <section className="activity-card panel-glow"><div className="activity-top"><div className="mini-orion"><OrbitLogo /></div><div><strong>ORION</strong><span><i /> Running in Background</span></div><button aria-label="More options" onClick={() => navigateTo('Background Settings', { title: 'Background Settings', message: 'Tray and memory controls are here.' })}><ChevronRight size={17} /></button></div><div className="activity-actions"><button onClick={() => navigateTo('Dashboard')}><Home size={14} /> Open Dashboard</button><button onClick={() => navigateTo('Gaming Mode', { title: 'Gaming Mode', message: 'Gaming protection settings are ready.' })}><Gamepad2 size={14} /> Gaming Mode <span className="active-dot" /></button><button onClick={onExit}><Power size={14} /> Exit ORION</button></div></section>;
+}
+
+function Toast({ toast, onClose }: { toast: ToastState; onClose: () => void }) {
+  return (
+    <div className="toast" role="status">
+      <div className="toast-copy">
+        <strong>{toast.title}</strong>
+        <span>{toast.message}</span>
+      </div>
+      <button className="toast-close" aria-label="Dismiss" onClick={onClose}><X size={14} /></button>
+    </div>
+  );
+}
+
+function ModalShell({ title, subtitle, children, footer, onClose }: { title: string; subtitle: string; children: ReactNode; footer?: ReactNode; onClose: () => void }) {
+  return (
+    <div className="modal-backdrop" onClick={onClose}>
+      <div className="modal-card panel-glow" role="dialog" aria-modal="true" aria-label={title} onClick={(event) => event.stopPropagation()}>
+        <div className="modal-header">
+          <div><h3>{title}</h3><span>{subtitle}</span></div>
+          <button className="icon-button" aria-label="Close dialog" onClick={onClose}><X size={16} /></button>
+        </div>
+        <div className="modal-body">{children}</div>
+        {footer ? <div className="modal-footer">{footer}</div> : null}
+      </div>
+    </div>
+  );
 }
 
 type SubPageKey = Exclude<PageKey, 'Dashboard' | 'Appearance Settings'>;
 
-function SubPage({ page, isGamingMode, setIsGamingMode }: { page: SubPageKey; isGamingMode: boolean; setIsGamingMode: (value: boolean) => void }) {
+function SubPage({ page, isGamingMode, setIsGamingMode, showToast }: { page: SubPageKey; isGamingMode: boolean; setIsGamingMode: (value: boolean) => void; showToast: (title: string, message: string) => void }) {
   const pageData: Record<SubPageKey, { icon: LucideIcon; description: string; stats: string[] }> = {
     'AI Conversations': { icon: MessageCircle, description: 'Your private conversations stay on this device.', stats: ['12 conversations', 'English · Hindi · Hinglish', 'Local memory enabled'] },
     'Computer Control': { icon: Monitor, description: 'Approved actions are checked before they reach Windows.', stats: ['8 approved actions', '0 pending approvals', 'Protected mode'] },
@@ -591,7 +772,7 @@ function SubPage({ page, isGamingMode, setIsGamingMode }: { page: SubPageKey; is
   const data = pageData[page];
   const Icon = data.icon;
 
-  return <div className="subpage-wrap"><section className="subpage-hero panel-glow"><div className="subpage-icon"><Icon size={28} /></div><div><span className="eyebrow">ORION MODULE</span><h2>{page}</h2><p>{data.description}</p></div><span className="module-status"><i /> Online</span></section><div className="subpage-grid">{data.stats.map((stat: string, index: number) => <div className="stat-card panel-glow" key={stat}><span className="stat-index">0{index + 1}</span><strong>{stat}</strong><span className="stat-line" /></div>)}</div><section className="module-workspace panel-glow"><div className="workspace-header"><div><span className="eyebrow">CONTROL SURFACE</span><h3>{page === 'Gaming Mode' ? 'Performance protection' : 'Ready when you are'}</h3></div><div className="workspace-controls"><button className="secondary-button"><Settings size={15} /> Configure</button><button className="primary-button" onClick={() => page === 'Gaming Mode' && setIsGamingMode(!isGamingMode)}>{page === 'Gaming Mode' ? (isGamingMode ? 'Gaming Mode On' : 'Enable Gaming Mode') : 'Open controls'} <ArrowUpRight size={15} /></button></div></div><div className="workspace-empty"><div className="workspace-glow"><Sparkles size={28} /></div><strong>{page === 'Gaming Mode' ? (isGamingMode ? 'ORION is protecting your game session' : 'Gaming protection is ready') : 'This workspace is prepared for the local backend'}</strong><p>{page === 'Gaming Mode' ? 'AI inference, voice capture and nonessential monitoring stay paused while a game is active.' : 'The visual control surface is ready for your approved local integrations.'}</p></div></section></div>;
+  return <div className="subpage-wrap"><section className="subpage-hero panel-glow"><div className="subpage-icon"><Icon size={28} /></div><div><span className="eyebrow">ORION MODULE</span><h2>{page}</h2><p>{data.description}</p></div><span className="module-status"><i /> Online</span></section><div className="subpage-grid">{data.stats.map((stat: string, index: number) => <div className="stat-card panel-glow" key={stat}><span className="stat-index">0{index + 1}</span><strong>{stat}</strong><span className="stat-line" /></div>)}</div><section className="module-workspace panel-glow"><div className="workspace-header"><div><span className="eyebrow">CONTROL SURFACE</span><h3>{page === 'Gaming Mode' ? 'Performance protection' : 'Ready when you are'}</h3></div><div className="workspace-controls"><button className="secondary-button" onClick={() => showToast('Configure', 'Detailed options for this module are on the way.')}>Configure</button><button className="primary-button" onClick={() => { if (page === 'Gaming Mode') { setIsGamingMode(!isGamingMode); showToast(isGamingMode ? 'Gaming Mode off' : 'Gaming Mode on', isGamingMode ? 'Full assistant mode restored.' : 'AI and voice are paused for gaming.'); } else { showToast(page, 'This module is live and running locally.'); }}}>{page === 'Gaming Mode' ? (isGamingMode ? 'Gaming Mode On' : 'Enable Gaming Mode') : 'Open controls'} <ArrowUpRight size={15} /></button></div></div><div className="workspace-empty"><div className="workspace-glow"><Sparkles size={28} /></div><strong>{page === 'Gaming Mode' ? (isGamingMode ? 'ORION is protecting your game session' : 'Gaming protection is ready') : 'This workspace is prepared for the local backend'}</strong><p>{page === 'Gaming Mode' ? 'AI inference, voice capture and nonessential monitoring stay paused while a game is active.' : 'The visual control surface is ready for your approved local integrations.'}</p></div></section></div>;
 }
 
 function OrbitLogo() {
