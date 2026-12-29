@@ -375,6 +375,7 @@ function App() {
             navigateTo={navigateTo}
             isMuted={isMuted}
             setIsMuted={setIsMuted}
+            showToast={showToast}
           />
         ) : activePage === 'Appearance Settings' ? (
           <AppearanceSettings
@@ -469,6 +470,7 @@ type DashboardContentProps = {
   navigateTo: (page: PageKey, note?: ActionNote) => void;
   isMuted: boolean;
   setIsMuted: (value: boolean) => void;
+  showToast: (title: string, message: string) => void;
 };
 
 function DashboardContent({
@@ -490,6 +492,7 @@ function DashboardContent({
   navigateTo,
   isMuted,
   setIsMuted,
+  showToast,
 }: DashboardContentProps) {
   const stateMeta = CHARACTER_STATE_META[characterState];
   const statusTitle =
