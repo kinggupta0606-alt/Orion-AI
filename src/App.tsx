@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 import {
   Activity,
   Archive,
@@ -127,7 +127,7 @@ function App() {
   const [appearance, setAppearance] = useState<OrionAppearance>(readStoredAppearance);
   const [assistantPhase, setAssistantPhase] = useState<AssistantPhase>('idle');
   const [modelInfo, setModelInfo] = useState<CharacterModelInfo | null>(null);
-  const [isGamingMode, setIsGamingMode] = useState<boolean>(true);
+  const [isGamingMode, setIsGamingMode] = useState<boolean>(false);
   const [isListening, setIsListening] = useState<boolean>(false);
   const [isSidebarOpen, setIsSidebarOpen] = useState<boolean>(false);
   const [toast, setToast] = useState<ToastState | null>(null);
@@ -383,6 +383,7 @@ function App() {
             navigateTo={navigateTo}
             isMuted={isMuted}
             setIsMuted={setIsMuted}
+            onExitRequest={() => setModal('exit')}
             showToast={showToast}
           />
         ) : activePage === 'Appearance Settings' ? (
@@ -480,6 +481,7 @@ type DashboardContentProps = {
   navigateTo: (page: PageKey, note?: ActionNote) => void;
   isMuted: boolean;
   setIsMuted: (value: boolean) => void;
+  onExitRequest: () => void;
   showToast: (title: string, message: string) => void;
 };
 
@@ -503,6 +505,7 @@ function DashboardContent({
   navigateTo,
   isMuted,
   setIsMuted,
+  onExitRequest,
   showToast,
 }: DashboardContentProps) {
   const stateMeta = CHARACTER_STATE_META[characterState];
@@ -585,7 +588,7 @@ function DashboardContent({
 
       <section className="dashboard-lower-section dashboard-background-section">
         <div className="dashboard-section-heading"><span className="eyebrow">04 · BACKGROUND STATUS</span><h2>ORION background status</h2><p>Keep the assistant available while you work or play.</p></div>
-        <ActivityCard navigateTo={navigateTo} onExit={() => setModal('exit')} onToast={showToast} />
+        <ActivityCard navigateTo={navigateTo} onExit={onExitRequest} onToast={showToast} />
         <section className={`gaming-banner ${isGamingMode ? 'gaming-banner-active' : ''}`}>
           <div className="gaming-icon"><Gamepad2 size={24} /></div>
           <div className="gaming-copy"><div><h2>Gaming Mode</h2><span className="auto-badge"><span /> Auto Detect <Radio size={11} /></span></div><p>{isGamingMode ? 'ORION is keeping your frame-time steady in the background.' : 'Enable lightweight mode to automatically pause nonessential AI work.'}</p></div>
@@ -666,19 +669,22 @@ function AppearanceSettings({
             </div>
           </div>
           <div className="appearance-grid">
-            <button
-              type="button"
-              className={`appearance-card ${appearance === MAIN_CHARACTER_ID ? 'appearance-card-active' : ''}`}
-              onClick={() => onChangeAppearance(MAIN_CHARACTER_ID)}
-              aria-pressed={appearance === MAIN_CHARACTER_ID}
-            >
-              <span className="appearance-art appearance-art-character"><PersonStanding size={30} /></span>
-              <span className="appearance-card-copy">
-                <strong>3D Character</strong>
-                <small>Full-body ORION humanoid loaded from ORION_Character.glb.</small>
-              </span>
-              <span className="appearance-badge">{appearance === MAIN_CHARACTER_ID ? 'Active' : 'Select'}</span>
-            </button>
+            {CHARACTER_SOURCES.map((source) => (
+              <button
+                type="button"
+                key={source.id}
+                className={`appearance-card ${appearance === source.id ? 'appearance-card-active' : ''}`}
+                onClick={() => onChangeAppearance(source.id)}
+                aria-pressed={appearance === source.id}
+              >
+                <span className="appearance-art appearance-art-character"><PersonStanding size={30} /></span>
+                <span className="appearance-card-copy">
+                  <strong>{source.name}</strong>
+                  <small>{source.description ?? '3D character rendered locally.'}</small>
+                </span>
+                <span className="appearance-badge">{appearance === source.id ? 'Active' : 'Select'}</span>
+              </button>
+            ))}
             <button
               type="button"
               className={`appearance-card ${appearance === ORB_SELECTION ? 'appearance-card-active' : ''}`}
