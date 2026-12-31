@@ -29,12 +29,12 @@ import {
  * placed on +Z looking at chest height. The distance is recomputed on every resize so
  * the full body always fits, whether the stage is a wide hero banner or a narrow phone.
  */
-const VIEWER_FOV = 28;
-const VIEWER_FIT_HEIGHT = 1.9;
+const VIEWER_FOV = 32;
+const VIEWER_FIT_HEIGHT = 1.82;
 const VIEWER_FIT_WIDTH = 1.36;
 const VIEWER_TARGET_Y = 0.92;
 const VIEWER_CAMERA_Y = 1.0;
-const VIEWER_MARGIN = 0.1;
+const VIEWER_MARGIN = 0.02;
 
 /**
  * Performance budget for integrated graphics (Intel UHD):
