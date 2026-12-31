@@ -516,29 +516,42 @@ function DashboardContent({
       : stateMeta.caption;
 
   return (
-    <div className="dashboard-grid">
-      <section className="dashboard-primary">
-        <div className={`hero-panel ${appearance !== ORB_SELECTION ? 'hero-panel-character' : ''}`}>
-          <div className="hero-copy">
-            <div className={`status-card status-card-${characterState}`}>
-              <span className="status-light" />
-              <div><strong>{statusTitle}</strong><small>{statusCaption}</small></div>
-            </div>
-          </div>
+    <div className="dashboard-stack">
+      <section className={`dashboard-character-section ${appearance === ORB_SELECTION ? 'dashboard-character-orb' : ''}`}>
+        <div className="dashboard-character-copy">
+          <span className="eyebrow"><span className="eyebrow-pulse" /> ORION CORE</span>
+          <h2>Always here. Always ready.</h2>
+          <p>Your private local assistant, standing by for your next command.</p>
+        </div>
+        <div className="dashboard-character-stage">
           {appearance !== ORB_SELECTION ? (
             <CharacterStage source={characterSource} state={characterState} isGamingMode={isGamingMode} onUseOrb={onUseOrb} onModelInfo={onModelInfo} />
           ) : (
             <OrbStage />
           )}
-          <button type="button" className="hero-appearance-link" onClick={onOpenAppearance}>
-            <Palette size={12} /> Appearance
-          </button>
-          <div className="hero-meta"><span>LOCAL CORE 01</span><span className="meta-line" /><span>SECURE LINK</span></div>
         </div>
+        <div className="dashboard-character-status">
+          <div className={`status-card status-card-${characterState}`}>
+            <span className="status-light" />
+            <div><strong>{statusTitle}</strong><small>{statusCaption}</small></div>
+          </div>
+          <button type="button" className="hero-appearance-link" onClick={onOpenAppearance}>
+            <Palette size={12} /> Change appearance
+          </button>
+        </div>
+        <div className="hero-meta"><span>LOCAL CORE 01</span><span className="meta-line" /><span>SECURE LINK</span></div>
+      </section>
 
+      <section className="dashboard-lower-section dashboard-system-section">
+        <div className="dashboard-section-heading"><span className="eyebrow">01 · SYSTEM PULSE</span><h2>System status</h2><p>The essentials at a glance, running locally.</p></div>
+        <SystemStatus />
+      </section>
+
+      <section className="dashboard-lower-section dashboard-command-section">
+        <div className="dashboard-section-heading"><span className="eyebrow">02 · PRIVATE CHANNEL</span><h2>Command interface</h2><p>Send a text command or use voice controls without leaving the dashboard.</p></div>
         <section className="conversation-panel panel-glow">
           <div className="panel-header">
-            <div className="panel-title"><div className="title-icon blue"><Bot size={19} /></div><div><h2>Command interface</h2><span>Private conversation channel</span></div></div>
+            <div className="panel-title"><div className="title-icon blue"><Bot size={19} /></div><div><h2>Private conversation channel</h2><span>Responses stay on this device</span></div></div>
             <span className="connected-label"><span /> Connected</span>
           </div>
           <div className="message-list">
@@ -563,7 +576,16 @@ function DashboardContent({
             <span className="voice-caption">{isListening ? 'Listening for your command' : 'Voice ready'}</span>
           </div>
         </section>
+      </section>
 
+      <section className="dashboard-lower-section dashboard-quick-section">
+        <div className="dashboard-section-heading"><span className="eyebrow">03 · SHORTCUTS</span><h2>Quick actions</h2><p>Jump straight into the tools you use most.</p></div>
+        <QuickActions navigateTo={navigateTo} />
+      </section>
+
+      <section className="dashboard-lower-section dashboard-background-section">
+        <div className="dashboard-section-heading"><span className="eyebrow">04 · BACKGROUND STATUS</span><h2>ORION background status</h2><p>Keep the assistant available while you work or play.</p></div>
+        <ActivityCard navigateTo={navigateTo} onExit={() => setModal('exit')} onToast={showToast} />
         <section className={`gaming-banner ${isGamingMode ? 'gaming-banner-active' : ''}`}>
           <div className="gaming-icon"><Gamepad2 size={24} /></div>
           <div className="gaming-copy"><div><h2>Gaming Mode</h2><span className="auto-badge"><span /> Auto Detect <Radio size={11} /></span></div><p>{isGamingMode ? 'ORION is keeping your frame-time steady in the background.' : 'Enable lightweight mode to automatically pause nonessential AI work.'}</p></div>
@@ -572,12 +594,6 @@ function DashboardContent({
           <div className="game-brand"><span className="valorant-mark">V</span><strong>VALORANT</strong></div>
         </section>
       </section>
-
-      <aside className="dashboard-side">
-        <SystemStatus />
-        <QuickActions navigateTo={navigateTo} />
-        <ActivityCard navigateTo={navigateTo} onExit={() => setModal('exit')} onToast={showToast} />
-      </aside>
     </div>
   );
 }
